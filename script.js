@@ -270,6 +270,8 @@ let crossword = [];
 let placedWords = [];
 let clues = { across: [], down: [] };
 let wordCount = 1;
+let clueUsed = 0;
+let maxClue = 5;
 
 // Elemen DOM (Penting: Pastikan ID ini ada di index.html)
 const gridContainer = document.getElementById('crossword-grid');
@@ -332,24 +334,23 @@ function placeWord(wordObj, r, c, direction) {
     const clue = wordObj.clue;
     const number = wordCount++;
 
-    for (let i = 0; i < word.length; i++) {
+    let wordLength = word.length;
+
+    for (let i = 0; i < wordLength; i++) {
         let row = (direction === 'across') ? r : r + i;
         let col = (direction === 'across') ? c + i : c;
         const letter = word[i];
 
-        if (crossword[row][col] === null) {
+        if (!crossword[row][col]) {
             crossword[row][col] = {
                 letter: letter,
-                wordId: {}, 
+                start: false,
+                wordId: {},
+                startRow: r,
+                startCol: c,
                 direction: direction,
-                start: false
+                wordLength: wordLength
             };
-        } else {
-            crossword[row][col].direction = 'mixed';
-        }
-
-        if (i === 0 || crossword[row][col].start === true) {
-             crossword[row][col].start = number;
         }
 
         if (direction === 'across') {
@@ -357,24 +358,27 @@ function placeWord(wordObj, r, c, direction) {
         } else {
             crossword[row][col].wordId.down = number;
         }
+
+        if (i === 0) crossword[row][col].start = number;
     }
 
     placedWords.push({
-        word: word,
-        clue: clue,
-        number: number,
+        word,
+        clue,
+        number,
         startRow: r,
         startCol: c,
-        direction: direction
+        direction
     });
 
-    const clueObj = { number: number, clue: clue };
+    const clueObj = { number, clue };
     if (direction === 'across') {
         clues.across.push(clueObj);
     } else {
         clues.down.push(clueObj);
     }
 }
+
 
 
 function generateCrossword(wordsToPlaceData) {
@@ -698,7 +702,6 @@ function nextLevel() {
 // --- EVENT LISTENERS & INICIALISASI ---
 
 checkButton.addEventListener('click', checkAnswer);
-showButton.addEventListener('click', showAnswer);
 resetButton.addEventListener('click', resetGame);
 nextLevelButton.addEventListener('click', nextLevel);
 
@@ -758,3 +761,51 @@ function checkWordPlacement(word, r, c, direction) {
     }
     return intersections;
 }
+
+
+// Fungsi Clue
+function loadLevel(level) {
+    const levelInt = parseInt(level);
+    currentLevel = levelInt;
+    
+    if (levelInt <= 5) maxClue = 3;
+    else if (levelInt <= 15) maxClue = 4;
+    else maxClue = 5;
+
+    clueUsed = 0;
+    
+    levelDisplay.textContent = `Level ${currentLevel}`;
+    const wordsForLevel = PUZZLE_DATA[levelInt];
+    generateCrossword(wordsForLevel);
+}
+
+function giveClue() {
+    if (clueUsed >= maxClue) {
+        alert("Clue sudah maksimal!");
+        return;
+    }
+
+    for (const cell of document.querySelectorAll('.cell input')) {
+        if (!cell.value) {
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
+            const cellData = crossword[r][c];
+            if (!cellData) continue;
+
+            const isEdge = 
+                (cellData.direction === "across" && (c === cellData.startCol || c === cellData.startCol + cellData.wordLength - 1)) ||
+                (cellData.direction === "down" && (r === cellData.startRow || r === cellData.startRow + cellData.wordLength - 1));
+
+            if (isEdge) {
+                cell.value = cellData.letter;
+                cell.style.backgroundColor = "#fff9c4";
+                clueUsed++;
+                break;
+            }
+        }
+    }
+}
+
+
+const clueButton = document.getElementById('give-clue');
+clueButton.addEventListener('click', giveClue);
